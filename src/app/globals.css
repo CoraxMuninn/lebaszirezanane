@@ -1,0 +1,1483 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+   Persian typography system.
+
+   Design tokens:
+     --font-heading  -> headings (Peyda first, then its documented fallbacks)
+     --font-sans     -> body / UI  (Noto Sans Persian first, then fallbacks)
+
+   Font strategy
+     Peyda  is a licensed commercial font (fontiran.com) and Noto Sans
+     Persian is not served on Google Fonts, so neither is bundled here. The
+     stacks below reference them first; if they are unavailable (or you drop
+     the licensed files into /public/fonts/ and add @font-face), the browser
+     falls back automatically through the documented chains. The first
+     reliably-available fallback for both is Vazirmatn, which is self-hosted
+     below (Regular/Medium/SemiBold/Bold) so the site never depends on a CDN.
+
+   Peyda fallback:       Dana → IRANYekan → Yekan Bakh → IRANSansX → Vazirmatn
+   Noto Sans Persian:    Vazirmatn → Dana → IRANYekan → Shabnam → Samim
+   ------------------------------------------------------------------ */
+
+/* Self-hosted Vazirmatn loaded via next/font/local in src/app/layout.tsx (injects size-adjust CSS metrics). */
+
+:root {
+  /* Heading / display font — Peyda first, then documented fallbacks. */
+  --font-heading:
+    "Peyda", "Dana", "IRANYekan", "Yekan Bakh", "IRANSansX", var(--font-vazirmatn), "Vazirmatn",
+    "Noto Sans Persian", system-ui, -apple-system, sans-serif;
+
+  /* Body / UI font — Noto Sans Persian first, then documented fallbacks. */
+  --font-sans:
+    "Noto Sans Persian", var(--font-vazirmatn), "Vazirmatn", "Dana", "IRANYekan", "Shabnam", "Samim",
+    system-ui, -apple-system, sans-serif;
+
+  /* `font-serif` is reserved for display/headings across the UI. */
+  --font-serif: var(--font-heading);
+
+  /* Brand colors */
+  --cream: #faf8f6;
+  --accent: #d9a8a0;
+  --accent-hover: #c3948b;
+  --gray: #6f6f6f;
+
+  /* shadcn/ui theme mapped to brand */
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+  --card: #ffffff;
+  --card-foreground: #1a1a1a;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1a;
+  --primary: #1a1a1a;
+  --primary-foreground: #ffffff;
+  --secondary: #faf8f6;
+  --secondary-foreground: #1a1a1a;
+  --muted: #faf8f6;
+  --muted-foreground: #6f6f6f;
+  --accent-foreground: #1a1a1a;
+  --destructive: #c25b5b;
+  --border: #ece7e3;
+  --input: #ece7e3;
+  --ring: #d9a8a0;
+  /* Form-field focus tokens. The fill tint alone is only ~1.13:1 against the
+     resting fill, so it is always paired with the inset indicator, which is
+     3.58:1 against the focused fill — clearing WCAG 2.2 SC 1.4.11 (>= 3:1). */
+  --radius: 0px;
+  --chart-1: #d9a8a0;
+  --chart-2: #c3948b;
+  --chart-3: #1a1a1a;
+  --chart-4: #6f6f6f;
+  --chart-5: #faf8f6;
+
+  --sidebar: #faf8f6;
+  --sidebar-foreground: #1a1a1a;
+  --sidebar-primary: #d9a8a0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #faf8f6;
+  --sidebar-accent-foreground: #1a1a1a;
+  --sidebar-border: #ece7e3;
+  --sidebar-ring: #d9a8a0;
+
+  --sidebar-background: #ffffff;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  direction: rtl;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* 7. REDESIGNED LUXURIOUS SCROLLBAR thumb and track */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--accent);
+  border-radius: 9999px;
+  transition: background-color 0.3s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent-hover);
+}
+
+/* Sharp corners for elements as requested by PRD */
+.sharp-corners {
+  border-radius: 0px !important;
+}
+
+/* ------------------------------------------------------------------
+   Persian price typography.
+
+   Amounts are formatted by `formatToman()` (src/lib/formatPrice.ts), which
+   swaps the locale's U+066C ARABIC THOUSANDS SEPARATOR for U+060C ARABIC
+   COMMA. U+066C is drawn as a raised mark that floats above the digits in the
+   fallback serif/system stacks, which is what made the product price look
+   misaligned; U+060C sits on the baseline in every stack.
+
+   `.price-fa` additionally pins amounts to the UI sans stack (so a serif
+   display face never gets applied to numerals) and enables tabular figures so
+   prices of different lengths stay optically aligned in lists and totals.
+   ------------------------------------------------------------------ */
+.price-fa {
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+  /* Persian digits read better with a hair of extra tracking at large sizes. */
+  letter-spacing: 0.01em;
+}
+
+/* Hide scrollbars on horizontal touch rails (used by sliders / tab rails) */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Premium touch feel: no gray tap flash, stable text sizing on rotation */
+@media (max-width: 767px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* iOS zoom-prevention now lives with the field design system (see the
+     max-width:767px block in the FORM FIELD DESIGN SYSTEM section), so the
+     16px floor is declared once instead of competing with the size scale. */
+}
+
+/* Touch press feedback — only on touch devices, never affects desktop */
+@media (hover: none) {
+  .touch-press {
+    transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .touch-press:active {
+    transform: scale(0.96);
+  }
+  .touch-press-card:active {
+    transform: scale(0.985);
+  }
+  .touch-press-card {
+    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  /* Trust / feature cards give a soft press acknowledgment on touch. */
+  .trust-card,
+  .trust-mini {
+    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .trust-card:active,
+  .trust-mini:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Wishlist heart pop */
+@keyframes heart-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.heart-pop svg {
+  animation: heart-pop 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Luxe skeleton shimmer (GPU: background-position only) */
+.skeleton-shimmer {
+  background: linear-gradient(100deg, #f4f0ed 40%, #faf8f6 50%, #f4f0ed 60%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+    background: #f4f0ed;
+  }
+}
+
+/* Quick-add confirmation pop */
+@keyframes cart-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.cart-pop {
+  animation: cart-pop 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Respect users who prefer reduced motion — covers the mobile chrome,
+   drawers, shimmer, pops and every utility of the motion system. */
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform,
+  .transition-opacity,
+  .transition-all,
+  .card-lift,
+  .touch-press,
+  .touch-press-card,
+  .arrow-nav,
+  .arrow-ico,
+  .trust-card,
+  .trust-card-icon,
+  .trust-card-line,
+  .trust-mini,
+  .trust-mini-icon,
+  .nav-underline::after,
+  .icon-nudge svg,
+  .benefit-card,
+  .benefit-card svg {
+    transition-duration: 0.01ms !important;
+  }
+  .heart-pop svg,
+  .cart-pop {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   MOTION SYSTEM — one animation language for the whole store.
+   Tokens are consumed by the utility classes below; every drawer,
+   sheet, card and button shares the same spring curve + timings.
+   ============================================================ */
+:root {
+  --ease-luxe: cubic-bezier(0.32, 0.72, 0, 1); /* Apple-style spring-out */
+  --dur-fast: 200ms;
+  --dur-base: 300ms;
+  --dur-slow: 700ms;
+  --shadow-lift:
+    0 12px 28px -12px rgba(26, 26, 26, 0.14),
+    0 4px 10px -6px rgba(26, 26, 26, 0.08);
+}
+
+/* ===========================================================================
+   FORM FIELD DESIGN SYSTEM
+   ===========================================================================
+   One source of truth for every form control in the app. Element-level rules
+   (not utility classes) so any field added later inherits the system for free.
+
+   Contrast decisions are measured, not guessed:
+
+   - Resting border #DCD3CC is 1.52:1 against the page. WCAG 2.2 SC 1.4.11
+     asks for 3:1 on control boundaries, but it exempts controls whose
+     boundary is not the only thing identifying them: these fields also carry
+     a distinct fill (#FAF8F6) plus a persistent visible label, so the border
+     is decorative reinforcement rather than the sole affordance. It is
+     deliberately darkened from the previous #ECE7E3 (1.23:1) to strengthen
+     separation without turning "hairline" into "harsh".
+   - Focus ring #B97970 is 3.14:1 against the focused fill and 3.48:1 against
+     the page — clears the 3:1 focus-indicator requirement on both. It is an
+     existing brand token (already used for hover/icon accents), so the
+     rose-gold identity is preserved. Plain #D9A8A0 was measured at 1.88:1 and
+     rejected as non-compliant for this purpose.
+   - Placeholder #807A75 is 4.00:1 on the field fill, replacing Tailwind's
+     gray-400 at 2.40:1 which failed the 4.5:1 text minimum. Placeholders are
+     never the sole label anywhere in this app, so 4.00:1 on a non-essential
+     hint is the accessible-but-still-secondary balance.
+   - Error #B84A4A is 5.10:1 on white; success #0F766E is 5.47:1.
+
+   The focus indicator is an INSET ring: it paints inside the control's own
+   box, so focusing never changes layout by a pixel and no outline escapes
+   the field. Border + background + ring all transition together.
+   =========================================================================== */
+
+:root {
+  /* Sizes — three steps, not one arbitrary height.
+     compact = dense admin tables/toolbars, default = normal forms,
+     large   = important customer-facing forms (login, checkout, contact). */
+  --field-h-compact: 2.25rem; /* 36px */
+  --field-h-default: 2.75rem; /* 44px — meets the 44px touch target */
+  --field-h-large: 3.25rem; /* 52px */
+  --field-px-compact: 0.625rem;
+  --field-px-default: 0.875rem;
+  --field-px-large: 1rem;
+  --field-text-compact: 0.75rem;
+  --field-text-default: 0.8125rem;
+  --field-text-large: 0.875rem;
+
+  /* Surfaces */
+  --field-bg: #faf8f6;
+  --field-bg-hover: #f7f4f1;
+  --field-border: #dcd3cc;
+  --field-border-hover: #c9bdb4;
+  --field-text: #1a1a1a;
+  --field-placeholder: #807a75;
+
+  /* Focus */
+  --field-focus-bg: #fbf1ee;
+  --field-focus-border: #b97970;
+  --field-focus-ring: #b97970;
+  /* 1px, stacking with the 1px border for a crisp 2px focus edge. A 2px ring
+     stacked to 3px, which read as heavy rather than refined. */
+  --field-focus-ring-width: 1px;
+
+  /* States */
+  --field-disabled-bg: #f2f0ee;
+  --field-disabled-text: #a8a29d;
+  --field-readonly-bg: #f5f3f1;
+  --field-error: #b84a4a;
+  --field-error-bg: #fdf4f4;
+  --field-success: #0f766e;
+
+  --field-radius: 2px; /* subtly softened, still sharp-cornered language */
+  --field-transition: 160ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Keyboard focus ring for NON-field interactive elements (buttons, links,
+   tabs). Fields opt out below and use the inset treatment instead. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* --- the field selector, reused verbatim by every rule below --------------- */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+      [type="range"]
+    ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+      [type="hidden"]
+    ),
+  textarea,
+  select
+) {
+  border-radius: var(--field-radius);
+  color: var(--field-text);
+  transition:
+    background-color var(--field-transition),
+    border-color var(--field-transition),
+    box-shadow var(--field-transition);
+}
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+      [type="range"]
+    ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+      [type="hidden"]
+    ),
+  textarea,
+  select
+)::placeholder {
+  color: var(--field-placeholder);
+  opacity: 1; /* Firefox dims placeholders by default */
+}
+
+/* Hover — a whisper, only when the field can actually receive input. */
+@media (hover: hover) and (pointer: fine) {
+  :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+          [type="range"]
+        ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+          [type="hidden"]
+        ),
+      textarea,
+      select
+    ):hover:not(:focus):not(:disabled):not([readonly]) {
+    background-color: var(--field-bg-hover);
+    border-color: var(--field-border-hover);
+  }
+}
+
+/* Focus — warm fill + rose-gold border + inset ring. No outline, no shift. */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+      [type="range"]
+    ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+      [type="hidden"]
+    ),
+  textarea,
+  select
+):focus,
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+      [type="range"]
+    ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+      [type="hidden"]
+    ),
+  textarea,
+  select
+):focus-visible {
+  outline: none;
+  background-color: var(--field-focus-bg);
+  border-color: var(--field-focus-border);
+  box-shadow: inset 0 0 0 var(--field-focus-ring-width) var(--field-focus-ring);
+}
+
+/* Disabled / read-only — visibly inert, still legible. */
+:where(input, textarea, select):disabled {
+  background-color: var(--field-disabled-bg);
+  color: var(--field-disabled-text);
+  border-color: var(--field-border);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+:where(input, textarea, select)[readonly] {
+  background-color: var(--field-readonly-bg);
+  cursor: default;
+}
+
+:where(input, textarea, select)[readonly]:focus {
+  background-color: var(--field-readonly-bg);
+  border-color: var(--field-focus-border);
+}
+
+/* Error — colour is reinforced by the border AND the paired .field-error text
+   below, so the state is never communicated by colour alone (SC 1.4.1). */
+:where(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--field-error);
+  background-color: var(--field-error-bg);
+}
+
+:where(input, textarea, select)[aria-invalid="true"]:focus,
+:where(input, textarea, select)[aria-invalid="true"]:focus-visible {
+  border-color: var(--field-error);
+  background-color: var(--field-error-bg);
+  box-shadow: inset 0 0 0 var(--field-focus-ring-width) var(--field-error);
+}
+
+/* Native select: kill the OS chrome, supply our own caret. Logical padding
+   keeps the caret on the correct side under RTL automatically. */
+:where(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236F6F6F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: left 0.75rem center;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+}
+:where(select):disabled {
+  background-image: none;
+}
+
+/* Number inputs: hide spinners; Persian numerals never need them and the
+   arrows collide with RTL padding. Quantity controls use explicit buttons. */
+:where(input[type="number"])::-webkit-outer-spin-button,
+:where(input[type="number"])::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+:where(input[type="number"]) {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* type=search: drop the WebKit clear/decoration chrome. */
+:where(input[type="search"])::-webkit-search-decoration,
+:where(input[type="search"])::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+/* Date/time pickers: pull the indicator to the logical end under RTL. */
+:where(
+  input[type="date"],
+  input[type="datetime-local"]
+)::-webkit-calendar-picker-indicator {
+  margin-inline-start: 0;
+  cursor: pointer;
+  opacity: 0.55;
+}
+:where(
+    input[type="date"],
+    input[type="datetime-local"]
+  ):hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+/* Autofill: Chrome forces its own yellow fill via an inset shadow. Overriding
+   the shadow is the only reliable way to keep the field on-brand. */
+:where(input):-webkit-autofill,
+:where(input):-webkit-autofill:hover,
+:where(input):-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--field-text);
+  -webkit-box-shadow: inset 0 0 0 1000px var(--field-bg);
+  transition: background-color 9999s ease-out;
+}
+:where(input):-webkit-autofill:focus {
+  -webkit-box-shadow:
+    inset 0 0 0 1000px var(--field-focus-bg),
+    inset 0 0 0 var(--field-focus-ring-width) var(--field-focus-ring);
+}
+
+/* Checkbox / radio / file keep their own affordances — text-field styling
+   would be wrong for them — but share the rose-gold focus language. */
+:where(
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"]
+):focus-visible {
+  outline: 2px solid var(--field-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Windows High Contrast Mode drops box-shadow; restore a real outline so
+   focus never becomes invisible. */
+@media (forced-colors: active) {
+  :where(input, textarea, select):focus,
+  :where(input, textarea, select):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+}
+
+/* Honour reduced-motion: state changes become instant, never removed. */
+@media (prefers-reduced-motion: reduce) {
+  :where(input, textarea, select) {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Default sizing
+   ---------------------------------------------------------------------------
+   Sizing is applied at the element level (like state) so the ~108 controls in
+   the app — including raw `<input>`/`<select>`/`<textarea>` that never import a
+   component — get consistent metrics without touching every call site.
+
+   Utility classes still win where a field genuinely needs to differ, because
+   Tailwind utilities are a single class and these are :where() rules at zero
+   specificity.
+
+   Storefront fields use the comfortable 44px `default` step. Admin is a dense
+   data-entry surface, so it drops to the 36px `compact` step via the scope
+   below rather than every admin field hard-coding `h-10`.
+   --------------------------------------------------------------------------- */
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+      [type="range"]
+    ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+      [type="hidden"]
+    ),
+  select
+) {
+  height: var(--field-h-default);
+  padding-inline: var(--field-px-default);
+  font-size: var(--field-text-default);
+}
+
+:where(textarea) {
+  padding-inline: var(--field-px-default);
+  padding-block: 0.625rem;
+  font-size: var(--field-text-default);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* Admin: denser default. */
+:where([data-admin-surface])
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+        [type="range"]
+      ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+        [type="hidden"]
+      ),
+    select
+  ) {
+  height: var(--field-h-compact);
+  padding-inline: var(--field-px-compact);
+  font-size: var(--field-text-compact);
+}
+
+:where([data-admin-surface]) :where(textarea) {
+  padding-inline: var(--field-px-compact);
+  font-size: var(--field-text-compact);
+}
+
+/* Native select needs room for the caret regardless of size step. */
+:where(select) {
+  padding-inline-end: 2.25rem;
+}
+
+/* Mobile: never shrink below the 16px that stops iOS Safari zooming, and keep
+   a 44px touch target even on the compact admin step. */
+@media (max-width: 767px) {
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+        [type="range"]
+      ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+        [type="hidden"]
+      ),
+    select,
+    textarea
+  ) {
+    font-size: max(16px, var(--field-text-default));
+  }
+  :where([data-admin-surface])
+    :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(
+          [type="range"]
+        ):not([type="submit"]):not([type="button"]):not([type="color"]):not(
+          [type="hidden"]
+        ),
+      select
+    ) {
+    height: var(--field-h-default);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Size classes
+   ---------------------------------------------------------------------------
+   Declared as real CSS classes rather than Tailwind arbitrary-value utilities.
+
+   Reason: the size scale lives in `src/lib/fieldStyles.ts` as class *strings*.
+   Tailwind v4's scanner did not emit `h-[var(--field-h-large)]` from that
+   module, so `size="large"` silently rendered at the default height. Owning
+   these few classes in CSS removes the dependency on scanner heuristics and
+   keeps the scale in the same file as the tokens it references.
+
+   `.field-size-*` beats the element-level defaults because a class selector
+   outranks the zero-specificity `:where(...)` rules above.
+   --------------------------------------------------------------------------- */
+/* Shared field box: full-width, hairline border, tinted fill.
+   Wrapped in :where() so it stays at ZERO specificity. Without this the class
+   outranks the element-level :where(...):focus rules and the focus fill/border
+   silently stop applying — the ring would appear but the warm background and
+   rose-gold border would not. */
+:where(.field-box) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--field-border);
+  background-color: var(--field-bg);
+  outline: none;
+}
+
+.field-size-compact {
+  height: var(--field-h-compact);
+  padding-inline: var(--field-px-compact);
+  font-size: var(--field-text-compact);
+}
+.field-size-default {
+  height: var(--field-h-default);
+  padding-inline: var(--field-px-default);
+  font-size: var(--field-text-default);
+}
+.field-size-large {
+  height: var(--field-h-large);
+  padding-inline: var(--field-px-large);
+  font-size: var(--field-text-large);
+}
+
+/* Multi-line: height is caller-owned via rows, so only padding/type-scale. */
+.field-size-ml-compact {
+  padding-inline: var(--field-px-compact);
+  padding-block: 0.5rem;
+  font-size: var(--field-text-compact);
+}
+.field-size-ml-default {
+  padding-inline: var(--field-px-default);
+  padding-block: 0.625rem;
+  font-size: var(--field-text-default);
+}
+.field-size-ml-large {
+  padding-inline: var(--field-px-large);
+  padding-block: 0.75rem;
+  font-size: var(--field-text-large);
+}
+
+/* Radix SelectTrigger is a <button>, so the element-level select rules cannot
+   reach it. Size it here off its own data-size attribute. */
+[data-slot="select-trigger"][data-size="default"] {
+  height: var(--field-h-default);
+  padding-inline: var(--field-px-default);
+  font-size: var(--field-text-default);
+}
+[data-slot="select-trigger"][data-size="sm"] {
+  height: var(--field-h-compact);
+  padding-inline: var(--field-px-compact);
+  font-size: var(--field-text-compact);
+}
+@media (max-width: 767px) {
+  [data-slot="select-trigger"] {
+    font-size: max(16px, var(--field-text-default));
+  }
+  [data-slot="select-trigger"][data-size="sm"] {
+    height: var(--field-h-default);
+  }
+}
+
+/* Native select always needs caret room, whatever the size step. */
+.field-size-compact:is(select),
+.field-size-default:is(select),
+.field-size-large:is(select) {
+  padding-inline-end: 2.25rem;
+}
+
+/* Mobile keeps the 16px floor (iOS zoom) and a 44px minimum target. */
+@media (max-width: 767px) {
+  .field-size-compact,
+  .field-size-default,
+  .field-size-large {
+    font-size: max(16px, var(--field-text-default));
+  }
+  .field-size-compact {
+    height: var(--field-h-default);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Field composition helpers — label / helper / error, used by FormField.
+   --------------------------------------------------------------------------- */
+.field-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--field-text);
+}
+
+.field-required {
+  margin-inline-start: 0.125rem;
+  color: var(--field-error);
+  font-weight: 700;
+}
+
+.field-helper {
+  margin-top: 0.375rem;
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  color: #6f6f6f;
+}
+
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-top: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--field-error);
+}
+
+.field-success {
+  margin-top: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--field-success);
+}
+
+/* Custom animations and styling */
+.premium-hover {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.premium-hover:hover {
+  transform: translateY(-4px);
+}
+
+/* --------- Desktop-pointer hover utilities (inert on touch) --------- */
+@media (hover: hover) and (pointer: fine) {
+  /* Soft card elevation: lift + shadow, transform/box-shadow only */
+  .card-lift {
+    transition:
+      transform var(--dur-base) var(--ease-luxe),
+      box-shadow var(--dur-base) var(--ease-luxe);
+  }
+  .card-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lift);
+  }
+
+  /* Icon nudge for arrow/chevron affordances */
+  .icon-nudge svg {
+    transition: transform var(--dur-fast) var(--ease-luxe);
+  }
+  .icon-nudge:hover svg {
+    transform: translateX(-3px); /* RTL: forward = left */
+  }
+
+  /* Footer trust/benefit cards: soft lift, rose-gold border wash and a gentle
+     icon scale. Only transform / box-shadow / border-color / background
+     animate, so hovering never reflows the grid (no layout shift, no CLS). */
+  .benefit-card {
+    transition:
+      transform var(--dur-base) var(--ease-luxe),
+      box-shadow var(--dur-base) var(--ease-luxe),
+      border-color var(--dur-base) ease,
+      background-color var(--dur-base) ease;
+  }
+  .benefit-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    background-color: #fffdfc;
+    box-shadow: 0 14px 30px -14px rgba(217, 168, 160, 0.5);
+  }
+  .benefit-card svg {
+    transition: transform var(--dur-base) var(--ease-luxe);
+  }
+  .benefit-card:hover svg {
+    transform: scale(1.08);
+  }
+
+  /* Trust / feature cards (home trust row): soft lift, rose-gold border wash,
+     icon ring swell and an animated underline that grows from the center.
+     Only transform / box-shadow / color-likes animate — no reflow, no CLS. */
+  .trust-card {
+    position: relative;
+    transition:
+      transform var(--dur-base) var(--ease-luxe),
+      box-shadow var(--dur-base) var(--ease-luxe),
+      border-color var(--dur-base) ease,
+      background-color var(--dur-base) ease;
+  }
+  .trust-card:hover {
+    transform: translateY(-5px);
+    border-color: var(--accent);
+    background-color: #fffdfc;
+    box-shadow: 0 16px 32px -16px rgba(217, 168, 160, 0.55);
+  }
+  .trust-card-icon {
+    transition:
+      transform var(--dur-base) var(--ease-luxe),
+      background-color var(--dur-base) ease,
+      color var(--dur-base) ease,
+      border-color var(--dur-base) ease,
+      box-shadow var(--dur-base) ease;
+  }
+  .trust-card:hover .trust-card-icon {
+    transform: translateY(-2px) scale(1.06);
+    background-color: var(--accent);
+    color: #ffffff;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 6px rgba(217, 168, 160, 0.15);
+  }
+  .trust-card-line {
+    position: absolute;
+    bottom: 0;
+    inset-inline: 0;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: 50% 50%;
+    transition: transform var(--dur-base) var(--ease-luxe);
+  }
+  .trust-card:hover .trust-card-line {
+    transform: scaleX(1);
+  }
+
+  /* Compact trust chips on the product page: border wash + icon lift only. */
+  .trust-mini {
+    transition:
+      transform var(--dur-fast) var(--ease-luxe),
+      border-color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+  }
+  .trust-mini:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    background-color: #fffdfc;
+    box-shadow: 0 8px 18px -10px rgba(217, 168, 160, 0.5);
+  }
+  .trust-mini-icon {
+    transition: transform var(--dur-fast) var(--ease-luxe);
+  }
+  .trust-mini:hover .trust-mini-icon {
+    transform: scale(1.15);
+  }
+
+  /* Slider arrows: premium circular controls — gentle grow, rose-gold wash
+     and a chevron nudge in the travel direction. Compositor-only props. */
+  .arrow-nav {
+    transition:
+      transform var(--dur-fast) var(--ease-luxe),
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease,
+      opacity var(--dur-base) var(--ease-luxe);
+  }
+  .arrow-nav:hover {
+    transform: scale(1.1);
+    background-color: #1a1a1a;
+    border-color: #1a1a1a;
+    color: #ffffff;
+    box-shadow: 0 10px 24px -8px rgba(26, 26, 26, 0.45);
+  }
+  .arrow-nav:active {
+    transform: scale(0.98);
+  }
+  .arrow-ico {
+    transition: transform var(--dur-fast) var(--ease-luxe);
+  }
+  .arrow-nav:hover .arrow-ico {
+    transform: scale(1.05);
+  }
+
+  /* Animated underline for nav links (paints under existing text,
+     zero layout impact). Grows from the inline-start edge. */
+  .nav-underline {
+    position: relative;
+  }
+  .nav-underline::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: 100% 50%;
+    transition: transform var(--dur-base) var(--ease-luxe);
+  }
+  .nav-underline:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+/* Search modal panel entrance — shares the luxe motion tokens and keeps the
+   dialog anchored (no residual translate, unlike the generic fade-in). */
+@keyframes search-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.search-panel-in {
+  animation: search-panel-in var(--dur-base) var(--ease-luxe) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-panel-in {
+    animation: none;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Mobile menu tab-panel entrance — fast, subtle fade + slight rise. */
+@keyframes tab-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.tab-panel-in {
+  animation: tab-panel-in 0.22s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel-in {
+    animation: none;
+  }
+}
+
+/* 8. SONNER TOAST — rose-gold luxe theme, RTL, sharp corners.
+   These variables feed Sonner's `richColors` mode so success / error / warning
+   toasts all share the brand's dark-luxe look with a rose-gold border. */
+[data-sonner-toaster] {
+  --normal-bg: #1a1a1a;
+  --normal-border: #d9a8a0;
+  --normal-text: #faf8f6;
+  --success-bg: #1a1a1a;
+  --success-border: #d9a8a0;
+  --success-text: #faf8f6;
+  --error-bg: #1a1a1a;
+  --error-border: #d9a8a0;
+  --error-text: #faf8f6;
+  --warning-bg: #1a1a1a;
+  --warning-border: #d9a8a0;
+  --warning-text: #faf8f6;
+  --border-radius: 3rem;
+  --width: 380px;
+  --font-family: var(--font-sans);
+}
+
+[data-sonner-toaster] [data-sonner-toast] {
+  border-width: 1px;
+}
+
+[data-sonner-toaster] [data-icon] {
+  color: #d9a8a0;
+}
+
+/* Article authoring and published-content typography. Tiptap intentionally
+   emits semantic, class-free HTML; these selectors style both the editor and
+   the public article without coupling stored markup to the admin UI. */
+.article-rich-text {
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+.article-editor-content {
+  min-height: 24rem;
+  padding: 1.25rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 2;
+  text-align: right;
+  outline: none;
+  caret-color: var(--accent);
+}
+
+.article-editor-content > *:first-child,
+.article-rich-text > *:first-child {
+  margin-top: 0;
+}
+
+.article-editor-content > *:last-child,
+.article-rich-text > *:last-child {
+  margin-bottom: 0;
+}
+
+:is(.article-editor-content, .article-rich-text) h1,
+:is(.article-editor-content, .article-rich-text) h2,
+:is(.article-editor-content, .article-rich-text) h3,
+:is(.article-editor-content, .article-rich-text) h4,
+:is(.article-editor-content, .article-rich-text) h5,
+:is(.article-editor-content, .article-rich-text) h6 {
+  margin-block: 1.5em 0.65em;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.55;
+  scroll-margin-top: 9rem;
+}
+
+:is(.article-editor-content, .article-rich-text) h1 {
+  font-size: 2em;
+}
+:is(.article-editor-content, .article-rich-text) h2 {
+  font-size: 1.65em;
+}
+:is(.article-editor-content, .article-rich-text) h3 {
+  font-size: 1.4em;
+}
+:is(.article-editor-content, .article-rich-text) h4 {
+  font-size: 1.2em;
+}
+:is(.article-editor-content, .article-rich-text) h5 {
+  font-size: 1.08em;
+}
+:is(.article-editor-content, .article-rich-text) h6 {
+  font-size: 1em;
+}
+
+:is(.article-editor-content, .article-rich-text) p {
+  margin-block: 0.8em;
+}
+
+:is(.article-editor-content, .article-rich-text) ul,
+:is(.article-editor-content, .article-rich-text) ol {
+  margin-block: 1em;
+  padding-inline-start: 1.6rem;
+}
+
+:is(.article-editor-content, .article-rich-text) ul {
+  list-style: disc;
+}
+:is(.article-editor-content, .article-rich-text) ol {
+  list-style: decimal;
+}
+:is(.article-editor-content, .article-rich-text) li {
+  margin-block: 0.35em;
+}
+:is(.article-editor-content, .article-rich-text) li > p {
+  margin-block: 0;
+}
+
+:is(.article-editor-content, .article-rich-text) blockquote {
+  margin-block: 1.25rem;
+  border-inline-start: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  padding: 0.8rem 1rem;
+  color: var(--muted-foreground);
+}
+
+:is(.article-editor-content, .article-rich-text) pre {
+  direction: ltr;
+  margin-block: 1.25rem;
+  overflow-x: auto;
+  background: #1a1a1a;
+  padding: 1rem;
+  color: #faf8f6;
+  text-align: left;
+  font:
+    0.82em/1.8 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+}
+
+:is(.article-editor-content, .article-rich-text) :not(pre) > code {
+  direction: ltr;
+  display: inline-block;
+  background: var(--muted);
+  padding-inline: 0.35em;
+  color: var(--foreground);
+  font:
+    0.9em ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+}
+
+:is(.article-editor-content, .article-rich-text) hr {
+  margin-block: 2rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+:is(.article-editor-content, .article-rich-text) a {
+  color: #b7776c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:is(.article-editor-content, .article-rich-text) mark {
+  border-radius: 2px;
+  padding-inline: 0.1em;
+}
+
+:is(.article-editor-content, .article-rich-text) img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border: 1px solid var(--border);
+}
+
+.article-editor-content img.ProseMirror-selectednode {
+  outline: 3px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 3px;
+}
+
+:is(.article-editor-content, .article-rich-text) .tableWrapper {
+  margin-block: 1.5rem;
+  overflow-x: auto;
+}
+
+:is(.article-editor-content, .article-rich-text) table {
+  width: 100%;
+  min-width: 30rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+:is(.article-editor-content, .article-rich-text) th,
+:is(.article-editor-content, .article-rich-text) td {
+  position: relative;
+  min-width: 6rem;
+  border: 1px solid var(--border);
+  padding: 0.65rem 0.75rem;
+  vertical-align: top;
+  text-align: right;
+}
+
+:is(.article-editor-content, .article-rich-text) th {
+  background: var(--muted);
+  font-weight: 700;
+}
+
+.article-editor-content .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .article-editor-content {
+    min-height: 20rem;
+    padding: 1rem;
+    font-size: 1rem;
+  }
+}
+
+@keyframes shipping-summary-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.shipping-summary-enter {
+  animation: shipping-summary-enter 300ms var(--ease-luxe);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shipping-summary-enter {
+    animation: none;
+  }
+}
+
+@keyframes fade-image-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.fade-image-enter {
+  animation: fade-image-enter 500ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-image-enter {
+    animation: none;
+  }
+}
+
+@keyframes product-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.product-toast-enter {
+  animation: product-toast-enter 200ms ease-in-out var(--ease-luxe) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-toast-enter {
+    animation: none;
+  }
+}
+
+/* A brief, non-flashing urgency cue that settles after two gentle rings. */
+@keyframes stock-urgency-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(217, 119, 6, 0.16);
+  }
+}
+.stock-urgency-pulse {
+  animation: stock-urgency-pulse 1.8s ease-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stock-urgency-pulse {
+    animation: none;
+  }
+}
+
+/* Product swatches use validated resolver values through CSS variables. */
+.product-color-swatch {
+  background-color: var(--product-swatch);
+  transition:
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-luxe);
+}
+
+.product-color-swatch:hover,
+.group:hover > .product-color-swatch {
+  background-color: var(--product-swatch-hover);
+}
+
+/* Admin inventory charts — compositor-friendly motion with reduced-motion fallback. */
+.inventory-ring-progress {
+  transition:
+    stroke-dashoffset 700ms var(--ease-luxe),
+    stroke 250ms ease;
+}
+
+.inventory-doughnut-segment {
+  transform-origin: center;
+  animation: inventory-segment-in 650ms var(--ease-luxe) both;
+}
+
+.dashboard-sales-bar {
+  transform-origin: bottom;
+  animation: dashboard-bar-in 650ms var(--ease-luxe) both;
+  transition: height 500ms var(--ease-luxe);
+}
+
+@keyframes inventory-segment-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dashboard-bar-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inventory-ring-progress,
+  .dashboard-sales-bar {
+    transition-duration: 0.01ms !important;
+  }
+  .inventory-doughnut-segment,
+  .dashboard-sales-bar {
+    animation: none !important;
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-heading);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+.dark {
+  --background: #1a1a1a;
+  --foreground: #faf8f6;
+  --card: #1a1a1a;
+  --card-foreground: #faf8f6;
+  --popover: #1a1a1a;
+  --popover-foreground: #faf8f6;
+  --primary: #faf8f6;
+  --primary-foreground: #1a1a1a;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #faf8f6;
+  --muted: #2a2a2a;
+  --muted-foreground: #a0a0a0;
+  --accent: #d9a8a0;
+  --accent-foreground: #1a1a1a;
+  --destructive: #e57373;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #d9a8a0;
+  /* Dark surfaces darken on focus instead of lightening, keeping the same
+     token names and inset-ring pattern as the light theme. */
+  --field-bg: #232323;
+  --field-bg-hover: #282828;
+  --field-border: rgba(255, 255, 255, 0.18);
+  --field-border-hover: rgba(255, 255, 255, 0.28);
+  --field-text: #faf8f6;
+  --field-placeholder: #a0998f;
+  --field-focus-bg: #2f2523;
+  --field-focus-border: #d9a8a0;
+  --field-focus-ring: #d9a8a0;
+  --field-disabled-bg: #1f1f1f;
+  --field-disabled-text: #6f6f6f;
+  --field-readonly-bg: #262626;
+  --sidebar: #1a1a1a;
+  --sidebar-foreground: #faf8f6;
+  --sidebar-primary: #d9a8a0;
+  --sidebar-primary-foreground: #1a1a1a;
+  --sidebar-accent: #2a2a2a;
+  --sidebar-accent-foreground: #faf8f6;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #d9a8a0;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

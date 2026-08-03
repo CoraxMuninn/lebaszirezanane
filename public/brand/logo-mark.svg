@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="Lebaszirzanane monogram">
+  <!-- Recreated from logo-option-3: elegant feminine LZ monogram in a ring.
+       Optimized for small favicon sizes: thin charcoal ring, bold clear LZ
+       monogram with generous negative space, subtle rose-gold accent. -->
+  <!-- Outer rose-gold accent ring (thin) -->
+  <circle cx="128" cy="128" r="120" fill="none" stroke="#D9A8A0" stroke-width="4"/>
+  <!-- Main charcoal ring (thin) -->
+  <circle cx="128" cy="128" r="104" fill="none" stroke="#1A1A1A" stroke-width="7"/>
+  <!-- Bold LZ monogram (serif), sized to leave clear space inside the ring -->
+  <g fill="#1A1A1A" font-family="Georgia, 'Times New Roman', serif" font-weight="700">
+    <text x="86" y="170" font-size="104" letter-spacing="-16">L</text>
+    <text x="122" y="173" font-size="102" letter-spacing="-12">Z</text>
+  </g>
+</svg>

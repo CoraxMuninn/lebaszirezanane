@@ -1,0 +1,433 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+model User {
+  id            String    @id @default(uuid())
+  phone         String    @unique
+  // Role is stored as a validated string (SQLite has no enums). Allowed values:
+  //   "OWNER"    -> full access incl. user/role management (only OWNER may change roles)
+  //   "ADMIN"    -> content & operations management (no user/role management)
+  //   "CUSTOMER" -> storefront user
+  // Validation/sanitization is enforced in src/lib/rbac.ts (normalizeRole) on every write.
+  role          String    @default("CUSTOMER") // OWNER | ADMIN | CUSTOMER
+  name          String?
+  addresses     String    @default("[]") // Store JSON array of address objects as String
+  wishlistIds   String    @default("[]") // Store JSON array of product IDs as String
+  stockAlerts   String    @default("[]") // Store JSON array of stock alert objects as String
+  otpHash       String?
+  otpExpiresAt  DateTime?
+  tokenVersion  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  orders        Order[]
+  reviews       Review[]
+  cart          Cart?
+  // One-time discount usage records per user (see DiscountCodeUsage).
+  discountCodeUsages DiscountCodeUsage[]
+  // Role-change audit history (see RoleAuditLog). Back-relations for the
+  // two foreign keys this model holds onto User.
+  roleAuditLogsAsActor  RoleAuditLog[] @relation("RoleAuditLogActor")
+  roleAuditLogsAsTarget RoleAuditLog[] @relation("RoleAuditLogTarget")
+  inventoryLogsAsActor  InventoryLog[] @relation("InventoryLogActor")
+
+  @@index([createdAt])
+  @@index([role, createdAt])
+}
+
+model Product {
+  id          String         @id @default(uuid())
+  title       String
+  slug        String         @unique // English/Latin slug
+  description String         // Persian content
+  categoryId  String
+  category    Category       @relation(fields: [categoryId], references: [id])
+  basePrice   Int            // Price in Toman (stored as integer)
+  stock       Int            @default(0) // Cached sum of all variant-size stock quantities
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  indexStatus     Boolean        @default(true)
+  published   Boolean        @default(true)
+  featured    Boolean        @default(false)
+  variants    String         @default("[]") // Per-color/per-size inventory source of truth
+  faq         String         @default("[]") // Store JSON array of FAQs as String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  reviews        Review[]
+  orderItems     OrderItem[]
+  inventoryLock  InventoryLock?
+  inventoryLogs  InventoryLog[]
+  promotionTargets PromotionProduct[]
+
+  @@index([stock])
+  @@index([categoryId, stock])
+}
+
+// Application-level row lock used for SQLite-safe inventory validation,
+// admin stock edits, payment-time deduction and cancellation-time restoration.
+// SQLite does not support `FOR UPDATE`, so each inventory transaction upserts
+// this row and processes product ids in stable order.
+model InventoryLock {
+  productId String   @id
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  lockedAt  DateTime @updatedAt
+}
+
+// Immutable product-level stock audit trail. Variant JSON and Product.stock
+// remain the inventory source of truth; this table records how that truth
+// changed without becoming another stock calculation.
+model InventoryLog {
+  id                   String   @id @default(uuid())
+  productId            String?
+  product              Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productTitleSnapshot String
+  previousQuantity     Int
+  newQuantity          Int
+  reason               String
+  source               String
+  actorId              String?
+  actor                User?    @relation("InventoryLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  orderId              String?
+  createdAt            DateTime @default(now())
+
+  @@index([productId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([source, createdAt])
+  @@index([createdAt])
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String     // Persian display name
+  slug        String     @unique // English/Latin slug
+  parentId    String?
+  parent      Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children    Category[] @relation("CategoryToCategory")
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  products    Product[]
+  articles    Article[]
+  promotionTargets PromotionCategory[]
+  seoContent  CategoryContent?
+
+  // Parent lookup for hierarchy traversal (products, filters, breadcrumbs).
+  @@index([parentId])
+}
+
+model CategoryContent {
+  id               String        @id @default(uuid())
+  categoryId       String        @unique
+  category         Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  metaTitle        String?
+  metaDescription  String?
+  introText        String?
+  buyingGuideTitle String?
+  buyingGuide      String?       // JSON string array of paragraphs
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  faqs             CategoryFAQ[]
+
+  @@index([categoryId])
+}
+
+model CategoryFAQ {
+  id                String          @id @default(uuid())
+  categoryContentId String
+  categoryContent   CategoryContent @relation(fields: [categoryContentId], references: [id], onDelete: Cascade)
+  question          String
+  answer            String
+  order             Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([categoryContentId, order])
+}
+
+model Cart {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     String   @default("[]") // Store JSON array of cart items as String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id                String        @id @default(uuid())
+  checkoutToken     String?       @unique
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status            String        @default("Pending") // Pending, Paid, Shipped, Delivered, ReturnRequested, Returned, Refunded, Cancelled
+  shippingAddress   String        // Store JSON snapshot of address as String
+  discreetShipping  Boolean       @default(false)
+  shippingMethod    String        @default("ExpressPost") // ExpressPost, Courier
+  shippingStatus    String        @default("Pending") // Pending, Preparing, Shipped, Delivered, Cancelled
+  shippingCost      Int           @default(0)
+  shippingZoneName  String?
+  estimatedDelivery String?
+  trackingCode      String?
+  paymentGateway    String        @default("ZarinPal")
+  paymentAuthority  String?
+  paymentRefId      String?
+  paymentStatus     String        @default("Pending") // Pending, GatewayApproved, GatewayRejected, Paid, Failed
+  inventoryStatus   String        @default("Pending") // Pending, Deducted, Released, Restored
+  inventoryExpiresAt DateTime?    // Pending-order reservation expiry
+  discountCodeId    String?
+  discountCode    DiscountCode? @relation(fields: [discountCodeId], references: [id], onDelete: Restrict)
+  discountAmount    Int           @default(0)
+  // One-time discount usage records created when this order used a code.
+  discountCodeUsages DiscountCodeUsage[]
+  totalAmount       Int           // Price in Toman (stored as integer)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  items             OrderItem[]
+
+  @@index([status, paymentStatus, inventoryStatus, inventoryExpiresAt])
+  @@index([createdAt])
+  @@index([totalAmount])
+  @@index([userId, createdAt])
+  @@index([paymentStatus, createdAt])
+  @@index([shippingStatus, createdAt])
+}
+
+model OrderItem {
+  id                  String   @id @default(uuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productTitleSnapshot String
+  productImageSnapshot String?
+  variantSnapshot      String?
+  color               String
+  size                String
+  originalUnitPrice   Int      @default(0)
+  unitPrice           Int      // Final unit price in Toman after promotion
+  promotionIdSnapshot String?
+  promotionNameSnapshot String?
+  promotionDiscountAmount Int  @default(0)
+  quantity            Int
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([productId, color, size])
+}
+
+model Review {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rating           Int // Integer 1-5
+  title            String? // Optional review title
+  comment          String
+  verifiedPurchase Boolean  @default(false) // Snapshot: was this review written by a verified buyer?
+  moderationStatus String   @default("Pending") // Pending, Approved, Rejected (managed via Admin panel)
+  reply            String? // Admin / store owner reply
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // One review per user per product.
+  @@unique([userId, productId])
+  // Indexes for efficient lookups & aggregation (rating distribution, per-product lists).
+  @@index([productId])
+  @@index([userId])
+  @@index([productId, moderationStatus])
+}
+
+// Immutable audit trail for every user-role change. Guarantees that a role
+// change can never happen without a corresponding history row (written in the
+// same DB transaction as the mutation). Role values are always validated by
+// src/lib/rbac.ts `normalizeRole` before being stored here.
+model RoleAuditLog {
+  id            String   @id @default(uuid())
+  actorId       String? // who performed the change (null if that user is later deleted)
+  actor         User?    @relation("RoleAuditLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUserId  String? // whose role was changed (null if that user is later deleted)
+  target        User?    @relation("RoleAuditLogTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  previousRole  String // role before the change (OWNER | ADMIN | CUSTOMER)
+  newRole       String // role after the change (OWNER | ADMIN | CUSTOMER)
+  createdAt     DateTime @default(now())
+
+  @@index([targetUserId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model Article {
+  id              String   @id @default(uuid())
+  title           String
+  slug            String   @unique // English/Latin slug
+  excerpt         String
+  content         String   // Persian content
+  featuredImage   String
+  categoryId      String
+  category    Category @relation(fields: [categoryId], references: [id])
+  metaTitle       String?
+  metaDescription String?
+  canonicalUrl    String?
+  indexStatus     Boolean  @default(true) // Index/NoIndex
+  publishStatus   String   @default("Draft") // Draft, Published, Scheduled
+  scheduledAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DiscountCode {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  type        String   // Percent, Fixed
+  value       Int
+  minimumPurchaseAmount Int @default(0)
+  startsAt    DateTime
+  expiresAt   DateTime
+  usageLimit  Int
+  timesUsed   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orders      Order[]
+  usages      DiscountCodeUsage[]
+
+  @@index([isActive, startsAt, expiresAt])
+}
+
+// Tracks every time a discount code is actually redeemed by a user. Combined
+// with the @@unique([userId, discountCodeId]) final guard below, this enforces
+// the "one discount code per user" business rule at the database level — even
+// under concurrent requests. No provider-specific types or features are used.
+model DiscountCodeUsage {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  discountCodeId  String
+  discountCode    DiscountCode  @relation(fields: [discountCodeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  orderId         String?
+  order           Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  discountAmount  Int // Actual Toman discount applied (snapshot for auditing)
+  status          String        @default("Reserved") // Reserved, Redeemed
+  createdAt       DateTime      @default(now())
+
+  // FINAL guard against duplicate usage: a user may redeem a given code once.
+  @@unique([userId, discountCodeId])
+
+  // Lookup indexes (per requirement). The @@unique above already indexes
+  // (userId, discountCodeId); these single-column indexes cover the common
+  // per-user, per-code, per-order, and time-range queries.
+  @@index([userId])
+  @@index([discountCodeId])
+  @@index([orderId])
+  @@index([createdAt])
+  @@index([status, discountCodeId])
+}
+
+model Promotion {
+  id              String   @id @default(uuid())
+  name            String
+  description     String   @default("")
+  campaignType    String   @default("Percentage") // Percentage, Fixed, FlashSale, Seasonal, Featured, LimitedTime
+  discountType    String   // Percent, Fixed
+  value           Int
+  scope           String   @default("Global") // Global, Category, Product
+  startsAt        DateTime
+  endsAt          DateTime
+  isActive        Boolean  @default(true)
+  priority        Int      @default(0)
+  featuredBadge   Boolean  @default(false)
+  badgeText       String   @default("Special Offer")
+  badgeColor      String   @default("#B76E79")
+  bannerColor     String   @default("#1A1A1A")
+  stackingEnabled Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  categories PromotionCategory[]
+  products   PromotionProduct[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@index([scope, priority])
+}
+
+model PromotionCategory {
+  promotionId String
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, categoryId])
+  @@index([categoryId])
+}
+
+model PromotionProduct {
+  promotionId String
+  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, productId])
+  @@index([productId])
+}
+
+model ShippingMethod {
+  id                    String   @id @default(uuid())
+  code                  String   @unique
+  name                  String
+  isEnabled             Boolean  @default(true)
+  estimatedMinDays      Int      @default(1)
+  estimatedMaxDays      Int      @default(3)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  zones ShippingZone[]
+}
+
+model ShippingZone {
+  id                    String   @id @default(uuid())
+  name                  String
+  provinces             String   @default("[]") // JSON list; ["*"] is fallback
+  price                 Int
+  freeShippingThreshold Int?
+  freeShippingEnabled   Boolean  @default(false)
+  isEnabled             Boolean  @default(true)
+  priority              Int      @default(0)
+  methodId              String
+  method                ShippingMethod @relation(fields: [methodId], references: [id], onDelete: Cascade)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([methodId, isEnabled, priority])
+}
+
+// Sliding-window rate-limit / brute-force counters for OTP request & verify.
+// Keyed by an arbitrary scope ("phone:<digits>" or "ip:<ip>") + kind, so the
+// same primitives protect both per-phone and per-IP limits without bloating
+// the User model. Backed by SQLite — no cache/Redis dependency.
+model AuthGuard {
+  id            String    @id @default(uuid())
+  scope         String // e.g. "phone:09123456789" or "ip:1.2.3.4"
+  kind          String // "otp_request" | "otp_verify"
+  attempts      Int       @default(0)
+  windowStart   DateTime  @default(now())
+  lastAttemptAt DateTime  @default(now())
+  lockedUntil   DateTime? // set after repeated verify failures (lockout)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([scope, kind])
+  @@index([scope])
+}
